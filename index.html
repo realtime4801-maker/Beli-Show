@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealTime - JKT48 Order System</title>
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Gaya Bintang untuk Latar Belakang Luar Angkasa Dinamis */
+        .space-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .stars {
+            background: transparent;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            /* Tambahkan bintang kecil, sedang, dan besar */
+            box-shadow: 0 0 100px 50px rgba(255, 255, 255, 0.1),
+                        100px 100px #fff, -50px 200px #fff,
+                        150px 150px #fff, -200px 100px #fff,
+                        250px -50px #fff, -300px -150px #fff,
+                        -400px 50px #fff, 500px 250px #fff,
+                        -250px -250px #fff;
+            animation: move-twink-back 200s linear infinite;
+        }
+
+        .stars:after {
+            content: "";
+            position: absolute;
+            top: 2000px; /* Jarak jauh untuk parallax effect */
+            width: 5000px;
+            height: 5000px;
+            background: transparent;
+            box-shadow: 0 0 100px 50px rgba(255, 255, 255, 0.1),
+                        100px 100px rgba(255, 255, 255, 0.8),
+                        -50px 200px rgba(255, 255, 255, 0.5),
+                        150px 150px rgba(255, 255, 255, 0.7),
+                        -200px 100px rgba(255, 255, 255, 0.9),
+                        250px -50px rgba(255, 255, 255, 0.6),
+                        -300px -150px rgba(255, 255, 255, 0.8),
+                        -400px 50px rgba(255, 255, 255, 0.4),
+                        500px 250px rgba(255, 255, 255, 0.9),
+                        -250px -250px rgba(255, 255, 255, 0.7);
+        }
+
+        @keyframes move-twink-back {
+            from { background-position: 0 0; }
+            to { background-position: -10000px 5000px; }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #E2E8F0;
+        }
+
+        .card {
+            background-color: rgba(30, 41, 59, 0.9); /* slate-800 with transparency */
+            border: 1px solid rgba(71, 85, 105, 0.5); /* slate-600 with transparency */
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.7);
+        }
+
+        .btn-primary {
+            background: linear-gradient(145deg, #FF6F61, #FF5722);
+            box-shadow: 0 4px 6px rgba(255, 87, 34, 0.4);
+            transition: background 0.3s, transform 0.1s;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(145deg, #FF5722, #FF6F61);
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Latar Belakang Luar Angkasa Dinamis -->
+    <div class="space-bg">
+        <div class="stars"></div>
+    </div>
+
+    <!-- Kontainer Utama -->
+    <div id="app" class="w-full max-w-lg">
+        <!-- Konten akan dirender di sini oleh JavaScript -->
+    </div>
+
+    <script>
+        // --- KONFIGURASI APLIKASI ---
+
+        // Nomor WhatsApp tujuan
+        const WA_NUMBER = "6288809048431";
+        // URL Google Form untuk "Cek Harga Show"
+        const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/1UsB-uZWr1U8P0PvUHCjwaoV-Dvo4b6btRtEqaZAo1ac/viewform";
+
+        // State Global Aplikasi
+        let appState = {
+            view: localStorage.getItem('app_view') || 'registration', // 'registration', 'options', 'payment'
+            registration: JSON.parse(localStorage.getItem('registration_data')) || {
+                nickname: '',
+                phone: '',
+                email: ''
+            },
+            option1_checked: localStorage.getItem('option1_checked') === 'true', // Flag untuk tombol 'Cek Harga Show'
+            payment_show_name: '', // Hanya untuk Halaman 3
+        };
+
+        const appContainer = document.getElementById('app');
+
+        // Fungsi untuk menyimpan state ke Local Storage
+        function saveState() {
+            localStorage.setItem('app_view', appState.view);
+            localStorage.setItem('registration_data', JSON.stringify(appState.registration));
+            localStorage.setItem('option1_checked', appState.option1_checked);
+            render();
+        }
+
+        // Fungsi untuk menggenerasi tautan WhatsApp
+        function generateWhatsAppLink(message) {
+            const encodedMessage = encodeURIComponent(message);
+            // Menggunakan api.whatsapp.com untuk tautan web/seluler yang lebih andal
+            return `https://api.whatsapp.com/send?phone=${WA_NUMBER}&text=${encodedMessage}`;
+        }
+
+        // --- HANDLER NAVIGASI & LOGIKA ---
+
+        // Pindah Tampilan
+        function setView(viewName) {
+            appState.view = viewName;
+            saveState();
+        }
+
+        // Halaman 1: Menyimpan data registrasi dan pindah ke Halaman 2
+        function saveRegistration() {
+            const nickname = document.getElementById('nickname').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const email = document.getElementById('email').value.trim();
+
+            if (!nickname || !phone || !email) {
+                alert('Semua kolom registrasi harus diisi.');
+                return;
+            }
+
+            appState.registration.nickname = nickname;
+            appState.registration.phone = phone;
+            appState.registration.email = email;
+            
+            // Set view ke halaman pilihan, dan reset flag Option 1
+            appState.option1_checked = false;
+            appState.view = 'options';
+            saveState();
+        }
+
+        // Halaman 2: Aksi untuk Order Show Theater (Pilihan 1)
+        function checkShowPrice() {
+            appState.option1_checked = true;
+            saveState();
+            // Buka Google Form di tab baru
+            window.open(GOOGLE_FORM_URL, '_blank');
+        }
+
+        // Halaman 2: Aksi untuk Order Membership / Aniv+LS (Pilihan 2 & 3)
+        function buySimpleOption(optionTitle, optionDesc) {
+            const { nickname, phone, email } = appState.registration;
+            
+            const message = `
+*--- Pesanan RealTime JKT48 ---*
+
+*Pilihan:* ${optionTitle}
+*Deskripsi:* ${optionDesc}
+
+*Data Pendaftar:*
+Nama Panggilan: ${nickname}
+No. HP: ${phone}
+Email: ${email}
+
+Mohon konfirmasi pesanan ini. Terima kasih!
+            `.trim();
+
+            window.open(generateWhatsAppLink(message), '_blank');
+        }
+
+        // Halaman 3: Menyimpan data show dan pindah ke WhatsApp
+        function buyShowTheater() {
+            const showName = document.getElementById('show_name').value.trim();
+
+            if (!showName) {
+                alert('Kolom "tuliskan show yang ingin di order/tonton" harus diisi.');
+                return;
+            }
+            
+            const { nickname, phone, email } = appState.registration;
+            
+            const message = `
+*--- Pesanan RealTime JKT48: Show Theater ---*
+
+*Nama Show yang Diorder/Ditonton:* ${showName}
+
+*Data Pendaftar:*
+Nama Panggilan: ${nickname}
+No. HP: ${phone}
+Email: ${email}
+
+Mohon konfirmasi pesanan ini. Terima kasih!
+            `.trim();
+
+            window.open(generateWhatsAppLink(message), '_blank');
+        }
+
+        // --- FUNGSI RENDER TAMPILAN (VIEW) ---
+
+        // Halaman 1: Registrasi
+        function renderRegistration() {
+            const { nickname, phone, email } = appState.registration;
+
+            appContainer.innerHTML = `
+                <div class="card p-8 rounded-xl w-full">
+                    <h1 class="text-3xl font-extrabold text-center mb-6 text-white flex items-center justify-center">
+                        <i data-lucide="satellite" class="w-8 h-8 mr-2 text-indigo-400"></i>
+                        REALTIME
+                    </h1>
+                    <p class="text-center text-indigo-300 mb-8">Halaman Registrasi - Selamat datang di sistem order JKT48!</p>
+                    
+                    <div class="space-y-4">
+                        <label class="block">
+                            <span class="text-sm font-medium text-gray-300">Nama Panggilan</span>
+                            <input id="nickname" type="text" value="${nickname}" placeholder="Contoh: Beby" class="mt-1 block w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-white shadow-lg">
+                        </label>
+                        <label class="block">
+                            <span class="text-sm font-medium text-gray-300">Nomor HP (+62...)</span>
+                            <input id="phone" type="tel" value="${phone}" placeholder="Contoh: 628123456789" class="mt-1 block w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-white shadow-lg">
+                        </label>
+                        <label class="block">
+                            <span class="text-sm font-medium text-gray-300">Email</span>
+                            <input id="email" type="email" value="${email}" placeholder="Contoh: nama@example.com" class="mt-1 block w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-white shadow-lg">
+                        </label>
+                    </div>
+
+                    <button onclick="saveRegistration()" class="btn-primary w-full mt-8 py-3 rounded-xl text-lg font-bold">
+                        Lanjut ke Pilihan Order
+                    </button>
+                </div>
+            `;
+            lucide.createIcons(); // Inisialisasi ikon Lucide
+        }
+
+        // Halaman 2: Pilihan Order
+        function renderOptions() {
+            const { option1_checked, registration } = appState;
+            
+            appContainer.innerHTML = `
+                <div class="card p-8 rounded-xl w-full">
+                    <h1 class="text-3xl font-extrabold text-center mb-4 text-white">Pilih Layanan Order</h1>
+                    <p class="text-center text-sm text-gray-400 mb-6">Halo, <span class="text-indigo-400 font-semibold">${registration.nickname}</span>! Pilih orderanmu di bawah.
+                        <button onclick="setView('registration')" class="text-xs text-red-400 hover:text-red-300 ml-2">(Edit Data)</button>
+                    </p>
+
+                    <div class="space-y-6">
+                        <!-- Pilihan 1: Order Show Theater -->
+                        <div class="p-4 bg-slate-700 rounded-xl border border-indigo-500/50 shadow-xl">
+                            <h2 class="text-xl font-bold text-indigo-300 mb-2 flex items-center">
+                                <i data-lucide="ticket" class="w-5 h-5 mr-2"></i> Order Show Theater
+                            </h2>
+                            <p class="text-sm text-gray-300 mb-4">Order show Theater member JKT48 dengan harga yang terjangkau.</p>
+
+                            <button onclick="checkShowPrice()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out w-full mb-3">
+                                Cek Harga Show (Buka Google Form)
+                            </button>
+
+                            ${option1_checked ? `
+                                <button onclick="setView('payment')" class="btn-primary w-full py-2 rounded-lg font-bold animate-pulse">
+                                    Lanjut Untuk Membayar
+                                </button>
+                            ` : `<p class="text-xs text-yellow-400 text-center">Tombol 'Lanjut Untuk Membayar' akan muncul setelah Anda mengklik 'Cek Harga Show'.</p>`}
+                        </div>
+
+                        <!-- Pilihan 2: Order Membership 30k -->
+                        <div class="p-4 bg-slate-700 rounded-xl border border-green-500/50 shadow-xl">
+                            <h2 class="text-xl font-bold text-green-300 mb-2 flex items-center">
+                                <i data-lucide="award" class="w-5 h-5 mr-2"></i> Order Membership 30k
+                            </h2>
+                            <p class="text-sm text-gray-300 mb-4">Membership show full selama 1 bulan penuh, sudah termasuk Aniv, Ls Ci Gre, Show spesial trainee, dan semua show lainnya seharga 30k.</p>
+                            <button onclick="buySimpleOption('Order Membership 30k', 'Membership show full 1 bulan.')" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out w-full">
+                                Beli Sekarang
+                            </button>
+                        </div>
+
+                        <!-- Pilihan 3: Order Aniv+LS 15k -->
+                        <div class="p-4 bg-slate-700 rounded-xl border border-red-500/50 shadow-xl">
+                            <h2 class="text-xl font-bold text-red-300 mb-2 flex items-center">
+                                <i data-lucide="heart-handshake" class="w-5 h-5 mr-2"></i> Order Aniv+LS 15k
+                            </h2>
+                            <p class="text-sm text-gray-300 mb-4">Jika hanya ingin menonton Aniv JKT48 serta Last Show Ci Gre, bisa order dengan harga 15k.</p>
+                            <button onclick="buySimpleOption('Order Aniv+LS 15k', 'Hanya Aniv dan Last Show Ci Gre.')" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out w-full">
+                                Beli Sekarang
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // Halaman 3: Formulir Pembayaran (Hanya untuk Pilihan 1)
+        function renderPayment() {
+            const { registration, payment_show_name } = appState;
+
+            appContainer.innerHTML = `
+                <div class="card p-8 rounded-xl w-full">
+                    <h1 class="text-3xl font-extrabold text-center mb-4 text-white">Pembayaran Show Theater</h1>
+                    <p class="text-center text-sm text-gray-400 mb-6">Lengkapi detail show yang ingin diorder, <span class="text-indigo-400 font-semibold">${registration.nickname}</span>.
+                        <button onclick="setView('options')" class="text-xs text-red-400 hover:text-red-300 ml-2">(Kembali ke Pilihan)</button>
+                    </p>
+
+                    <div class="space-y-4">
+                        <label class="block">
+                            <span class="text-sm font-medium text-gray-300">Tuliskan Show yang Ingin Di Order/Tonton</span>
+                            <textarea id="show_name" rows="3" placeholder="Contoh: Show Boku no Taiyou hari Jumat, 25 Desember 2025" class="mt-1 block w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-white shadow-lg">${payment_show_name}</textarea>
+                        </label>
+                    </div>
+
+                    <button onclick="buyShowTheater()" class="btn-primary w-full mt-8 py-3 rounded-xl text-lg font-bold flex items-center justify-center">
+                        <i data-lucide="shopping-bag" class="w-6 h-6 mr-2"></i> Beli Sekarang (Chat WA)
+                    </button>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // Fungsi utama untuk merender tampilan berdasarkan state
+        function render() {
+            switch (appState.view) {
+                case 'registration':
+                    renderRegistration();
+                    break;
+                case 'options':
+                    renderOptions();
+                    break;
+                case 'payment':
+                    renderPayment();
+                    break;
+                default:
+                    // Jika state tidak valid, kembali ke halaman registrasi
+                    setView('registration');
+            }
+        }
+
+        // Jalankan render pertama kali saat halaman dimuat
+        window.onload = render;
+    </script>
+</body>
+</html>
